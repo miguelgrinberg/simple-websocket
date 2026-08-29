@@ -22,8 +22,11 @@ file = "README.md"
 content-type = "text/markdown"
 
 [project.urls]
-Homepage = "https://github.com/miguelgrinberg/simple-websocket"
-"Bug Tracker" = "https://github.com/miguelgrinberg/simple-websocket/issues"
+homepage = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
+documentation = "https://simple-websocket.readthedocs.io/"
+repository = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
+issues = "https://github.com/miguelgrinberg/simple-websocket/issues"
+changelog = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket/src/branch/main/CHANGES.md"
 
 [project.optional-dependencies]
 dev = [

@@ -22,19 +22,15 @@ file = "README.md"
 content-type = "text/markdown"
 
 [project.urls]
-homepage = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
-documentation = "https://simple-websocket.readthedocs.io/"
-repository = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
-issues = "https://github.com/miguelgrinberg/simple-websocket/issues"
-changelog = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket/src/branch/main/CHANGES.md"
+Homepage = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
+Documentation = "https://simple-websocket-py.readthedocs.io/"
+"Source Code" = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket"
+"Issue Tracker" = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket/issues"
+Changelog = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket/src/branch/main/CHANGES.md"
+Funding = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket#sponsor-this-project"
 
 [project.optional-dependencies]
 dev = [
-    "flake8",
-    "flask",
-    "pytest",
-    "pytest-cov",
-    "pytest-asyncio",
     "tox",
 ]
 docs = [

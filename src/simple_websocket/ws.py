@@ -80,7 +80,7 @@ class Base:
             out_data = self.ws.send(Message(data=data))
         else:
             out_data = self.ws.send(TextMessage(data=str(data)))
-        self.sock.send(out_data)
+        self.sock.sendall(out_data)
 
     def receive(self, timeout=None):
         """Receive data over the WebSocket connection.
@@ -116,7 +116,7 @@ class Base:
         out_data = self.ws.send(CloseConnection(
             reason or CloseReason.NORMAL_CLOSURE, message))
         try:
-            self.sock.send(out_data)
+            self.sock.sendall(out_data)
         except BrokenPipeError:  # pragma: no cover
             pass
         self.connected = False
@@ -149,7 +149,7 @@ class Base:
                             self.event.set()
                             break
                         self.pong_received = False
-                        self.sock.send(self.ws.send(Ping()))
+                        self.sock.sendall(self.ws.send(Ping()))
                         next_ping = max(now, next_ping) + self.ping_interval
                         continue
                 in_data = self.sock.recv(self.receive_bytes)
@@ -241,7 +241,7 @@ class Base:
                 self.event.set()
                 keep_going = False
         if out_data:
-            self.sock.send(out_data)
+            self.sock.sendall(out_data)
         return keep_going
 
 
@@ -465,7 +465,7 @@ class Client(Base):
         out_data = self.ws.send(Request(host=self.host, target=self.path,
                                         subprotocols=self.subprotocols,
                                         extra_headers=self.extra_headeers))
-        self.sock.send(out_data)
+        self.sock.sendall(out_data)
 
         while True:
             in_data = self.sock.recv(self.receive_bytes)

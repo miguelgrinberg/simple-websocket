@@ -27,7 +27,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         assert client.receive_bytes == 4096
         assert client.input_buffer == []
         assert client.event.__class__.__name__ == 'Event'
-        client.sock.send.assert_called_with(
+        client.sock.sendall.assert_called_with(
             b"Request(host='localhost', target='/ws?a=1', extensions=[], "
             b"extra_headers=[], subprotocols=[])")
         assert not client.is_server
@@ -42,7 +42,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         client = self.get_client(mock_wsconn, 'ws://localhost/ws?a=1',
                                  subprotocols='foo')
         assert client.subprotocols == ['foo']
-        client.sock.send.assert_called_with(
+        client.sock.sendall.assert_called_with(
             b"Request(host='localhost', target='/ws?a=1', extensions=[], "
             b"extra_headers=[], subprotocols=['foo'])")
 
@@ -53,7 +53,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         client = self.get_client(mock_wsconn, 'ws://localhost/ws?a=1',
                                  subprotocols=['foo', 'bar'])
         assert client.subprotocols == ['foo', 'bar']
-        client.sock.send.assert_called_with(
+        client.sock.sendall.assert_called_with(
             b"Request(host='localhost', target='/ws?a=1', extensions=[], "
             b"extra_headers=[], subprotocols=['foo', 'bar'])")
 
@@ -63,7 +63,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         mock_socket.return_value.recv.return_value = b'x'
         client = self.get_client(mock_wsconn, 'ws://localhost/ws?a=1',
                                  headers={'Foo': 'Bar'})
-        client.sock.send.assert_called_with(
+        client.sock.sendall.assert_called_with(
             b"Request(host='localhost', target='/ws?a=1', extensions=[], "
             b"extra_headers=[('Foo', 'Bar')], subprotocols=[])")
 
@@ -73,7 +73,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         mock_socket.return_value.recv.return_value = b'x'
         client = self.get_client(mock_wsconn, 'ws://localhost/ws?a=1',
                                  headers=[('Foo', 'Bar'), ('Foo', 'Baz')])
-        client.sock.send.assert_called_with(
+        client.sock.sendall.assert_called_with(
             b"Request(host='localhost', target='/ws?a=1', extensions=[], "
             b"extra_headers=[('Foo', 'Bar'), ('Foo', 'Baz')], "
             b"subprotocols=[])")
@@ -89,12 +89,14 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
             client.send('hello')
         client.connected = True
         client.send('hello')
-        mock_socket().send.assert_called_with(
+        mock_socket().sendall.assert_called_with(
             b"TextMessage(data='hello', frame_finished=True, "
             b"message_finished=True)")
+
+        mock_socket.return_value.send.return_value = 44
         client.connected = True
         client.send(b'hello')
-        mock_socket().send.assert_called_with(
+        mock_socket().sendall.assert_called_with(
             b"Message(data=b'hello', frame_finished=True, "
             b"message_finished=True)")
 
@@ -135,7 +137,7 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         ])
         while client.connected:
             time.sleep(0.01)
-        mock_socket().send.assert_any_call(b"Pong(payload=b'hello')")
+        mock_socket().sendall.assert_any_call(b"Pong(payload=b'hello')")
 
     @mock.patch('simple_websocket.ws.socket.socket')
     @mock.patch('simple_websocket.ws.WSConnection')
@@ -162,6 +164,6 @@ class SimpleWebSocketClientTestCase(unittest.TestCase):
         client.connected = True
         client.close()
         assert not client.connected
-        mock_socket().send.assert_called_with(
+        mock_socket().sendall.assert_called_with(
             b'CloseConnection(code=<CloseReason.NORMAL_CLOSURE: 1000>, '
             b'reason=None)')

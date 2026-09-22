@@ -88,7 +88,7 @@ The next server example shows an asynchronous application that supports the
                 await ws.send(data)
         except ConnectionClosed:
             pass
-        
+
 Client Example #1: Synchronous
 ------------------------------
 
@@ -136,3 +136,15 @@ The next client uses Python's ``asyncio`` framework.
 
     if __name__ == '__main__':
         asyncio.run(main())
+
+Concurrency
+-----------
+
+The ``Server``, ``AioServer``, ``Client`` and ``AioClient`` classes are not
+thread-safe. This means that a particular instance of these classes should not
+be used concurrently from two or more threads.
+
+A use case that may cause problems is when multiple threads call the ``send()``
+method to send data to the other side. Applications that need to do this must
+ensure that they create a critical section around the concurrent calls to
+``send()`` to avoid data packets getting mixed up.

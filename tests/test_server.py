@@ -87,12 +87,13 @@ class SimpleWebSocketServerTestCase(unittest.TestCase):
             server.send('hello')
         server.connected = True
         server.send('hello')
-        mock_socket.send.assert_called_with(
+        mock_socket.sendall.assert_called_with(
             b"TextMessage(data='hello', frame_finished=True, "
             b"message_finished=True)")
+
         server.connected = True
         server.send(b'hello')
-        mock_socket.send.assert_any_call(
+        mock_socket.sendall.assert_any_call(
             b"Message(data=b'hello', frame_finished=True, "
             b"message_finished=True)")
 
@@ -166,7 +167,7 @@ class SimpleWebSocketServerTestCase(unittest.TestCase):
         ])
         while server.connected:
             time.sleep(0.01)
-        mock_socket.send.assert_any_call(b"Pong(payload=b'hello')")
+        mock_socket.sendall.assert_any_call(b"Pong(payload=b'hello')")
 
     @mock.patch('simple_websocket.ws.WSConnection')
     def test_receive_empty(self, mock_wsconn):
@@ -214,7 +215,7 @@ class SimpleWebSocketServerTestCase(unittest.TestCase):
         server.connected = True
         server.close()
         assert not server.connected
-        mock_socket.send.assert_called_with(
+        mock_socket.sendall.assert_called_with(
             b'CloseConnection(code=<CloseReason.NORMAL_CLOSURE: 1000>, '
             b'reason=None)')
 
@@ -234,10 +235,10 @@ class SimpleWebSocketServerTestCase(unittest.TestCase):
             ], ping_interval=25, thread_class=mock.MagicMock(),
             selector_class=mock_sel)
         server._thread()
-        assert mock_socket.send.call_count == 4
-        assert mock_socket.send.call_args_list[1][0][0].startswith(b'Ping')
-        assert mock_socket.send.call_args_list[2][0][0].startswith(b'Ping')
-        assert mock_socket.send.call_args_list[3][0][0].startswith(b'Close')
+        assert mock_socket.sendall.call_count == 4
+        assert mock_socket.sendall.call_args_list[1][0][0].startswith(b'Ping')
+        assert mock_socket.sendall.call_args_list[2][0][0].startswith(b'Ping')
+        assert mock_socket.sendall.call_args_list[3][0][0].startswith(b'Close')
 
     @mock.patch('simple_websocket.ws.WSConnection')
     def test_subprotocols(self, mock_wsconn):

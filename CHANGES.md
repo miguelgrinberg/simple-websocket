@@ -1,5 +1,9 @@
 # simple-websocket change log
 
+**Release 1.2.1** - 2026-12-21
+
+- Expose new `OriginNotAllowed` exception at package level ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/0950b6c96894c8ea0bc97f4bedf9e990eca556b6))
+
 **Release 1.2.0** - 2026-12-21
 
 - CORS support ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/f3ed16c396ed745644a4ecb0c359997eac31382d))<br>

@@ -339,7 +339,10 @@ class Server(Base):
                                              ``False``. For security reasons,
                                              set to ``True`` only when there is
                                              a reverse proxy that sets these
-                                             headers.
+                                             headers. This option is not used
+                                             when ``cors_allowed_origin`` is
+                                             set to any value other than
+                                             ``None``.
         :param thread_class: The ``Thread`` class to use when creating
                              background threads. The default is the
                              ``threading.Thread`` class from the Python

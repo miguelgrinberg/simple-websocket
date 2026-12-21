@@ -310,7 +310,10 @@ class AioServer(AioBase):
                                              ``False``. For security reasons,
                                              set to ``True`` only when there is
                                              a reverse proxy that sets these
-                                             headers.
+                                             headers. This option is not used
+                                             when ``cors_allowed_origin`` is
+                                             set to any value other than
+                                             ``None``.
         """
         if aiohttp and (asgi or sock):
             raise ValueError('aiohttp argument cannot be used with asgi or '

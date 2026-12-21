@@ -2,7 +2,8 @@
 
 **Release 1.2.0** - 2026-12-21
 
-- CORS support ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/f3ed16c396ed745644a4ecb0c359997eac31382d))
+- CORS support ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/f3ed16c396ed745644a4ecb0c359997eac31382d))<br>
+   **Note**: this is a backwards incompatible change from previous versions. To restore the previous behavior of accepting connections from all origins (which is not recommended due to possible security issues) add the `cors_allowed_origins='*'` option when you call the `accept()` method to create a WebSocket connection.
 - Handle fragmented writes [#10002](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10002) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/7847d3573eb7bac95f4f98cb28cfb7626b995c34))
 - Fixed close logic in the ASGI server [#46](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/46) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/68330fef519ebc807bf64f751ce9d8e732d437d6))
 - Improved echoserver.py example to demonstrate how to close a connection ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/b39de61f604824a379f158bc98ff996ae4b096c8))

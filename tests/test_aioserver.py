@@ -5,6 +5,7 @@ import pytest  # noqa: F401
 from wsproto.events import Request, CloseConnection, TextMessage, \
     BytesMessage, Ping, Pong
 import simple_websocket
+from simple_websocket.errors import OriginNotAllowed
 
 
 @pytest.mark.asyncio
@@ -18,13 +19,15 @@ class TestAioSimpleWebSocketServer:
                         subprotocols=client_subprotocols or [])]] +
              events + [[CloseConnection(1000, 'bye')]]]
         mock_wsconn().send = lambda x: str(x).encode('utf-8')
-        request.headers.update({
+        original_headers = request.headers
+        request.headers = {
             'Host': 'example.com',
             'Connection': 'Upgrade',
             'Upgrade': 'websocket',
             'Sec-Websocket-Key': 'Iv8io/9s+lYFgZWcXczP8Q==',
             'Sec-Websocket-Version': '13',
-        })
+        }
+        request.headers.update(original_headers)
         return await simple_websocket.AioServer.accept(
             aiohttp=request, subprotocols=server_subprotocols, **kwargs)
 
@@ -56,6 +59,181 @@ class TestAioSimpleWebSocketServer:
             await simple_websocket.AioServer.accept(aiohttp='foo', asgi='bar')
         with pytest.raises(ValueError):
             await simple_websocket.AioServer.accept(asgi='bar', sock='baz')
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_default_good_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://example.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(mock_wsconn, mock_request)
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_default_good_origin_with_forwarded(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'http://forwarded.com',
+            'X-Forwarded-Host': 'forwarded.com',
+            'X-Forwarded-Proto': 'http',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(mock_wsconn, mock_request,
+                                       cors_trust_forwarded_headers=True)
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_default_bad_origin_without_forwarded(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'http://forwarded.com',
+            'X-Forwarded-Host': 'forwarded.com',
+            'X-Forwarded-Proto': 'http',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        with pytest.raises(OriginNotAllowed):
+            await self.get_server(mock_wsconn, mock_request,
+                                  cors_trust_forwarded_headers=False)
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_default_bad_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://evil.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        with pytest.raises(OriginNotAllowed):
+            await self.get_server(mock_wsconn, mock_request)
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_default_bad_origin_with_forwarded(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'http://evil.com',
+            'X-Forwarded-Host': 'forwarded.com',
+            'X-Forwarded-Proto': 'http',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        with pytest.raises(OriginNotAllowed):
+            await self.get_server(mock_wsconn, mock_request,
+                                  cors_trust_forwarded_headers=True)
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_all_alowed(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://other.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(mock_wsconn, mock_request,
+                                       cors_allowed_origins='*')
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_all_alowed_list(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://other.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(mock_wsconn, mock_request,
+                                       cors_allowed_origins=['*'])
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_one_alowed_good_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://other.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(
+            mock_wsconn, mock_request,
+            cors_allowed_origins='https://other.com')
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_many_alowed_good_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://other.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        server = await self.get_server(
+            mock_wsconn, mock_request, cors_allowed_origins=[
+                'https://example.com', 'https://other.com'
+            ])
+        assert server is not None
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_one_alowed_bad_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://evil.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        with pytest.raises(OriginNotAllowed):
+            await self.get_server(
+                mock_wsconn, mock_request,
+                cors_allowed_origins='https://other.com')
+
+    @mock.patch('simple_websocket.aiows.asyncio.open_connection')
+    @mock.patch('simple_websocket.aiows.WSConnection')
+    async def test_cors_many_alowed_bad_origin(
+        self, mock_wsconn, mock_open_connection
+    ):
+        mock_request = mock.MagicMock(headers={
+            'Origin': 'https://evil.com',
+        })
+        rsock = mock.MagicMock(read=mock.AsyncMock(return_value=b'x'))
+        wsock = mock.MagicMock()
+        mock_open_connection.return_value = (rsock, wsock)
+        with pytest.raises(OriginNotAllowed):
+            await self.get_server(
+                mock_wsconn, mock_request, cors_allowed_origins=[
+                    'https://example.com', 'https://other.com'
+                ])
 
     @mock.patch('simple_websocket.aiows.asyncio.open_connection')
     @mock.patch('simple_websocket.aiows.WSConnection')

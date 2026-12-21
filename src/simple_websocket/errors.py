@@ -18,3 +18,10 @@ class ConnectionClosed(SimpleWebsocketError):
         self.reason = reason
         self.message = message
         super().__init__(f'Connection closed: {reason} {message or ""}')
+
+
+class OriginNotAllowed(SimpleWebsocketError):
+    """The origin for the connection is not allowed."""
+    def __init__(self, origin):
+        self.origin = origin
+        super().__init__(f'Origin not allowed: {origin}')

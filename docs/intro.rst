@@ -89,6 +89,26 @@ The next server example shows an asynchronous application that supports the
         except ConnectionClosed:
             pass
 
+Cross-Origin Request Sharing (CORS)
+-----------------------------------
+
+All the examples above use a default configuration for CORS. Under this default,
+the server enforces a same origin policy and refuses any requests that come from
+a different origin. A connection from an invalid origin raises a
+``OriginNotAllowed`` exception when the ``accept()`` method is called.
+
+To accept connections from any origin, pass the ``cors_allowed_origins='*'``
+option when calling ``accept()``. This is, in general, not recommended.
+
+For applications that are expected to receive cross-origin connections, it is
+recommended that the list of allowed origins is set explicitly. The
+``cors_allowed_origins`` can be set to a string containing a single accepted
+origin, or to a list of strings when multiple origins are accepted.
+
+Note that the cross-origin checks are only performed when the incoming request
+has an ``Origin`` header, which is always added by web browsers. If this header
+is not present in the request, then no restrictions are placed.
+
 Client Example #1: Synchronous
 ------------------------------
 

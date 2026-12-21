@@ -18,7 +18,8 @@ from wsproto.events import (
 from wsproto.extensions import PerMessageDeflate
 from wsproto.frame_protocol import CloseReason
 from wsproto.utilities import LocalProtocolError
-from .errors import ConnectionError, ConnectionClosed
+from .cors import validate_origin
+from .errors import ConnectionError, ConnectionClosed, OriginNotAllowed
 
 
 class AioBase:
@@ -266,7 +267,8 @@ class AioServer(AioBase):
     @classmethod
     async def accept(cls, aiohttp=None, asgi=None, sock=None, headers=None,
                      subprotocols=None, receive_bytes=4096, ping_interval=None,
-                     max_message_size=None):
+                     max_message_size=None, cors_allowed_origins=None,
+                     cors_trust_forwarded_headers=False):
         """Accept a WebSocket connection from a client.
 
         :param aiohttp: The request object from aiohttp. If this argument is
@@ -294,6 +296,21 @@ class AioServer(AioBase):
         :param max_message_size: The maximum size allowed for a message, in
                                  bytes, or ``None`` for no limit. The default
                                  is ``None``.
+        :param cors_allowed_origins: Origin or list of origins that are allowed
+                                     to connect to this server. Leave unset to
+                                     Only allow the same origin. Set this
+                                     argument to ``'*'`` or ``['*']`` to allow
+                                     all origins, or to the allowed origin(s).
+        :param cors_trust_forwarded_headers: When ``cors_allowed_origins`` is
+                                             not set, this setting decides if
+                                             the ``X-Forwarded-Host`` and
+                                             ``X-Forwarded-Proto`` headers can
+                                             be used when checking for a
+                                             matching origin. The default is
+                                             ``False``. For security reasons,
+                                             set to ``True`` only when there is
+                                             a reverse proxy that sets these
+                                             headers.
         """
         if aiohttp and (asgi or sock):
             raise ValueError('aiohttp argument cannot be used with asgi or '
@@ -301,6 +318,25 @@ class AioServer(AioBase):
         if asgi and (aiohttp or sock):
             raise ValueError('asgi argument cannot be used with aiohttp or '
                              'sock')
+
+        # validate the origin
+        if aiohttp:
+            hdrs = {h.lower(): v for h, v in aiohttp.headers.items()}
+        elif asgi:  # pragma: no cover
+            hdrs = {h.decode(): v.decode() for h, v in asgi[0]['headers']}
+        else:  # pragma: no cover
+            hdrs = {h.lower(): v for h, v in headers.items()}
+        origin = hdrs.get('origin')
+        host = hdrs.get('host')
+        forwarded_host = hdrs.get('x-forwarded-host') \
+            if cors_trust_forwarded_headers else None
+        forwarded_proto = hdrs.get('x-forwarded-proto') \
+            if cors_trust_forwarded_headers else None
+        if not validate_origin(origin, host, cors_allowed_origins,
+                               forwarded_host, forwarded_proto):
+            # origin is not allowed
+            raise OriginNotAllowed(origin)
+
         if asgi:  # pragma: no cover
             from .asgi import WebSocketASGI
             return await WebSocketASGI.accept(asgi[0], asgi[1], asgi[2],

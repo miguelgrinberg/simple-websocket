@@ -15,7 +15,10 @@ async def echo(request):
     return web.Response(text='')
 
 
-app.add_routes([web.get('/echo', echo)])
+app.add_routes([
+    web.get('/echo', echo),
+    web.static('/', './templates'),
+])
 
 if __name__ == '__main__':
     web.run_app(app, port=5000)

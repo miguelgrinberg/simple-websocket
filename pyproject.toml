@@ -32,6 +32,10 @@ Funding = "https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket#spons
 [project.optional-dependencies]
 dev = [
     "tox",
+    "flask",
+    "gunicorn",
+    "uvicorn",
+    "aiohttp",
 ]
 docs = [
     "sphinx",

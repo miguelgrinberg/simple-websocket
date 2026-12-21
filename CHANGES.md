@@ -1,5 +1,13 @@
 # simple-websocket change log
 
+**Release 1.2.0** - 2026-12-21
+
+- CORS support ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/f3ed16c396ed745644a4ecb0c359997eac31382d))
+- Handle fragmented writes [#10002](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10002) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/7847d3573eb7bac95f4f98cb28cfb7626b995c34))
+- Fixed close logic in the ASGI server [#46](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/46) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/68330fef519ebc807bf64f751ce9d8e732d437d6))
+- Improved echoserver.py example to demonstrate how to close a connection ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/b39de61f604824a379f158bc98ff996ae4b096c8))
+- Add Python 3.15 and PyPy 3.12 to CI builds ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/0226e9c9a60bfd05f527eb8b401635b6da780f23))
+
 **Release 1.1.0** - 2024-10-10
 
 - Added support for IPv6 in the sync client (async already supports it) [#39](https://github.com/miguelgrinberg/simple-websocket/issues/39) ([commit](https://github.com/miguelgrinberg/simple-websocket/commit/d4f05c7dd5ede0364c1f69e8e854b9b4ef80f1a7))

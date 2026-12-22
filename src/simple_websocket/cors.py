@@ -4,6 +4,8 @@ def validate_origin(origin_header, host_header, allowed_origins,
         # if the client did not send an Origin header, then we assume it is not
         # a browser and we allow it
         return True
+    if isinstance(allowed_origins, str):
+        allowed_origins = [allowed_origins]
     if not allowed_origins:
         # if no specific origins are configured, we only allow the same origin
         url_scheme = origin_header.split(':')[0]
@@ -12,9 +14,7 @@ def validate_origin(origin_header, host_header, allowed_origins,
         elif forwarded_host:
             url_scheme = forwarded_proto or url_scheme
             return origin_header == f'{url_scheme}://{forwarded_host}'
-    elif allowed_origins == '*' or (
-        isinstance(allowed_origins, list) and '*' in allowed_origins
-    ):
+    elif '*' in allowed_origins:
         # all origins are allowed
         return True
     else:

@@ -1,5 +1,10 @@
 # simple-websocket change log
 
+**Release 1.2.2** - 2026-12-22
+
+- Prevent partial matches in the CORS same-origin check [#10003](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10003) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/fbeeefaf9266d6891573ca2e06627508c8f98720))
+- Improve documentation of the new `cors_trust_forwarded_headers` option ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/e3ace95213a47e2478898b1cee3e273e6531a8d8))
+
 **Release 1.2.1** - 2026-12-21
 
 - Expose new `OriginNotAllowed` exception at package level ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/0950b6c96894c8ea0bc97f4bedf9e990eca556b6))

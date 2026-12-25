@@ -1,5 +1,9 @@
 # simple-websocket change log
 
+**Release 1.3.1** - 2026-12-25
+
+- Add missing `py.typed` file to PyPI package ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/e1741cfd948644d5a55bc9aad90d780a11061bbe))
+
 **Release 1.3.0** - 2026-12-25
 
 - Add type hints, and format code with `black` [#10004](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10004) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/9b0256585434a4e3ebf5fd1e2f5404ab439b3424))

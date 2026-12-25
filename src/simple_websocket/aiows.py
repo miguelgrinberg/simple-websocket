@@ -1,6 +1,8 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 import ssl
 from time import time
+from typing import Any, TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from wsproto import ConnectionType, WSConnection
@@ -21,45 +23,56 @@ from wsproto.utilities import LocalProtocolError
 from .cors import validate_origin
 from .errors import ConnectionError, ConnectionClosed, OriginNotAllowed
 
+if TYPE_CHECKING:
+    from asyncio import Task
+    import socket
+    from ssl import SSLContext
+    from aiohttp import web
+
 
 class AioBase:
-    def __init__(self, connection_type=None, receive_bytes=4096,
-                 ping_interval=None, max_message_size=None):
+    def __init__(
+        self,
+        connection_type: ConnectionType | None = None,
+        receive_bytes: int = 4096,
+        ping_interval: float | int | None = None,
+        max_message_size: int | None = None,
+    ):
         #: The name of the subprotocol chosen for the WebSocket connection.
-        self.subprotocol = None
+        self.subprotocol: str | None = None
 
         self.connection_type = connection_type
         self.receive_bytes = receive_bytes
         self.ping_interval = ping_interval
         self.max_message_size = max_message_size
         self.pong_received = True
-        self.input_buffer = []
-        self.incoming_message = None
+        self.input_buffer: list[str | bytes] = []
+        self.incoming_message: str | bytes | bytearray | None = None
         self.incoming_message_len = 0
         self.connected = False
-        self.is_server = (connection_type == ConnectionType.SERVER)
-        self.close_reason = CloseReason.NO_STATUS_RCVD
-        self.close_message = None
+        self.is_server = connection_type == ConnectionType.SERVER
+        self.close_reason: CloseReason = CloseReason.NO_STATUS_RCVD
+        self.close_message: str | None = None
 
-        self.rsock = None
-        self.wsock = None
+        self.rsock: asyncio.StreamReader = None  # type: ignore[assignment]
+        self.wsock: asyncio.StreamWriter = None  # type: ignore[assignment]
         self.event = asyncio.Event()
-        self.ws = None
-        self.task = None
+        self.ws: WSConnection = None  # type: ignore[assignment]
+        self.task: Task[None] | None = None
 
-    async def connect(self):
-        self.ws = WSConnection(self.connection_type)
+    async def _connect(self) -> None:
+        self.ws = WSConnection(self.connection_type or ConnectionType.CLIENT)
         await self.handshake()
 
         if not self.connected:  # pragma: no cover
             raise ConnectionError()
         self.task = asyncio.create_task(self._task())
 
-    async def handshake(self):  # pragma: no cover
+    async def handshake(self) -> None:  # pragma: no cover
         # to be implemented by subclasses
         pass
 
-    async def send(self, data):
+    async def send(self, data: str | bytes) -> None:
         """Send data over the WebSocket connection.
 
         :param data: The data to send. If ``data`` is of type ``bytes``, then
@@ -74,7 +87,7 @@ class AioBase:
             out_data = self.ws.send(TextMessage(data=str(data)))
         self.wsock.write(out_data)
 
-    async def receive(self, timeout=None):
+    async def receive(self, timeout: float | int | None = None) -> str | bytes | None:
         """Receive data over the WebSocket connection.
 
         :param timeout: Amount of time to wait for the data, in seconds. Set
@@ -96,8 +109,11 @@ class AioBase:
             pass
         if not self.connected:  # pragma: no cover
             raise ConnectionClosed(self.close_reason, self.close_message)
+        return None  # pragma: no cover
 
-    async def close(self, reason=None, message=None):
+    async def close(
+        self, reason: int | None = None, message: str | None = None
+    ) -> None:
         """Close the WebSocket connection.
 
         :param reason: A numeric status code indicating the reason of the
@@ -107,28 +123,29 @@ class AioBase:
         """
         if not self.connected:
             raise ConnectionClosed(self.close_reason, self.close_message)
-        out_data = self.ws.send(CloseConnection(
-            reason or CloseReason.NORMAL_CLOSURE, message))
+        out_data = self.ws.send(
+            CloseConnection(reason or CloseReason.NORMAL_CLOSURE, message)
+        )
         try:
             self.wsock.write(out_data)
         except BrokenPipeError:  # pragma: no cover
             pass
         self.connected = False
 
-    def choose_subprotocol(self, request):  # pragma: no cover
+    def choose_subprotocol(self, request: Any) -> str | None:  # pragma: no cover
         # The method should return the subprotocol to use, or ``None`` if no
         # subprotocol is chosen. Can be overridden by subclasses that implement
         # the server-side of the WebSocket protocol.
         return None
 
-    async def _task(self):
+    async def _task(self) -> None:
         next_ping = None
         if self.ping_interval:
             next_ping = time() + self.ping_interval
 
         while self.connected:
             try:
-                in_data = b''
+                in_data = b""
                 if next_ping:
                     now = time()
                     timed_out = True
@@ -137,7 +154,8 @@ class AioBase:
                         try:
                             in_data = await asyncio.wait_for(
                                 self.rsock.read(self.receive_bytes),
-                                timeout=next_ping - now)
+                                timeout=next_ping - now,
+                            )
                         except asyncio.TimeoutError:
                             timed_out = True
                     if timed_out:
@@ -145,11 +163,15 @@ class AioBase:
                         if not self.pong_received:
                             await self.close(
                                 reason=CloseReason.POLICY_VIOLATION,
-                                message='Ping/Pong timeout')
+                                message="Ping/Pong timeout",
+                            )
                             break
                         self.pong_received = False
                         self.wsock.write(self.ws.send(Ping()))
-                        next_ping = max(now, next_ping) + self.ping_interval
+                        next_ping = (
+                            max(now, next_ping)  # type: ignore[operator]
+                            + self.ping_interval
+                        )
                         continue
                 else:
                     in_data = await self.rsock.read(self.receive_bytes)
@@ -164,20 +186,23 @@ class AioBase:
             self.connected = await self._handle_events()
         self.wsock.close()
 
-    async def _handle_events(self):
+    async def _handle_events(self) -> bool:
         keep_going = True
-        out_data = b''
+        out_data = b""
         for event in self.ws.events():
             try:
                 if isinstance(event, Request):
                     self.subprotocol = self.choose_subprotocol(event)
-                    out_data += self.ws.send(AcceptConnection(
-                        subprotocol=self.subprotocol,
-                        extensions=[PerMessageDeflate()]))
+                    out_data += self.ws.send(
+                        AcceptConnection(
+                            subprotocol=self.subprotocol,
+                            extensions=[PerMessageDeflate()],
+                        )
+                    )
                 elif isinstance(event, CloseConnection):
                     if self.is_server:
                         out_data += self.ws.send(event.response())
-                    self.close_reason = event.code
+                    self.close_reason = event.code  # type: ignore[assignment]
                     self.close_message = event.reason
                     self.connected = False
                     self.event.set()
@@ -188,10 +213,15 @@ class AioBase:
                     self.pong_received = True
                 elif isinstance(event, (TextMessage, BytesMessage)):
                     self.incoming_message_len += len(event.data)
-                    if self.max_message_size and \
-                            self.incoming_message_len > self.max_message_size:
-                        out_data += self.ws.send(CloseConnection(
-                            CloseReason.MESSAGE_TOO_BIG, 'Message is too big'))
+                    if (
+                        self.max_message_size
+                        and self.incoming_message_len > self.max_message_size
+                    ):
+                        out_data += self.ws.send(
+                            CloseConnection(
+                                CloseReason.MESSAGE_TOO_BIG, "Message is too big"
+                            )
+                        )
                         self.event.set()
                         keep_going = False
                         break
@@ -206,7 +236,11 @@ class AioBase:
                         if not isinstance(self.incoming_message, bytearray):
                             # convert to bytearray and append
                             self.incoming_message = bytearray(
-                                (self.incoming_message + event.data).encode())
+                                (  # type: ignore[union-attr]
+                                    self.incoming_message
+                                    + event.data  # type: ignore[operator]
+                                ).encode()
+                            )
                         else:
                             # append to bytearray
                             self.incoming_message += event.data.encode()
@@ -214,7 +248,9 @@ class AioBase:
                         if not isinstance(self.incoming_message, bytearray):
                             # convert to mutable bytearray and append
                             self.incoming_message = bytearray(
-                                self.incoming_message + event.data)
+                                self.incoming_message  # type: ignore[arg-type, operator]
+                                + event.data
+                            )
                         else:
                             # append to bytearray
                             self.incoming_message += event.data
@@ -225,8 +261,7 @@ class AioBase:
                         self.input_buffer.append(self.incoming_message)
                     elif isinstance(event, TextMessage):
                         # convert multi-part message back to text
-                        self.input_buffer.append(
-                            self.incoming_message.decode())
+                        self.input_buffer.append(self.incoming_message.decode())
                     else:
                         # convert multi-part message back to bytes
                         self.input_buffer.append(bytes(self.incoming_message))
@@ -236,7 +271,7 @@ class AioBase:
                 else:  # pragma: no cover
                     pass
             except LocalProtocolError:  # pragma: no cover
-                out_data = b''
+                out_data = b""
                 self.event.set()
                 keep_going = False
         if out_data:
@@ -251,24 +286,49 @@ class AioServer(AioBase):
     ``accept()`` class method to create individual instances of the server,
     each bound to a client request.
     """
-    def __init__(self, request, subprotocols=None, receive_bytes=4096,
-                 ping_interval=None, max_message_size=None):
-        super().__init__(connection_type=ConnectionType.SERVER,
-                         receive_bytes=receive_bytes,
-                         ping_interval=ping_interval,
-                         max_message_size=max_message_size)
+
+    def __init__(
+        self,
+        request: dict[str, Any],
+        subprotocols: list[str] | None = None,
+        receive_bytes: int = 4096,
+        ping_interval: float | int | None = None,
+        max_message_size: int | None = None,
+    ):
+        super().__init__(
+            connection_type=ConnectionType.SERVER,
+            receive_bytes=receive_bytes,
+            ping_interval=ping_interval,
+            max_message_size=max_message_size,
+        )
         self.request = request
-        self.headers = {}
+        self.headers: dict[str, str] = {}
         self.subprotocols = subprotocols or []
         if isinstance(self.subprotocols, str):
             self.subprotocols = [self.subprotocols]
-        self.mode = 'unknown'
+        self.mode = "unknown"
 
     @classmethod
-    async def accept(cls, aiohttp=None, asgi=None, sock=None, headers=None,
-                     subprotocols=None, receive_bytes=4096, ping_interval=None,
-                     max_message_size=None, cors_allowed_origins=None,
-                     cors_trust_forwarded_headers=False):
+    async def accept(
+        cls,
+        aiohttp: "web.Request | None" = None,
+        asgi: (
+            tuple[
+                dict[str, Any],
+                Callable[[], Awaitable[dict[str, Any]]],
+                Callable[[dict[str, Any]], Awaitable[None]],
+            ]
+            | None
+        ) = None,
+        sock: "socket.socket | None" = None,
+        headers: dict[str, str] | None = None,
+        subprotocols: list[str] | None = None,
+        receive_bytes: int = 4096,
+        ping_interval: float | int | None = None,
+        max_message_size: int | None = None,
+        cors_allowed_origins: list[str] | None = None,
+        cors_trust_forwarded_headers: bool = False,
+    ) -> "AioServer":
         """Accept a WebSocket connection from a client.
 
         :param aiohttp: The request object from aiohttp. If this argument is
@@ -316,68 +376,75 @@ class AioServer(AioBase):
                                              ``None``.
         """
         if aiohttp and (asgi or sock):
-            raise ValueError('aiohttp argument cannot be used with asgi or '
-                             'sock')
+            raise ValueError("aiohttp argument cannot be used with asgi or " "sock")
         if asgi and (aiohttp or sock):
-            raise ValueError('asgi argument cannot be used with aiohttp or '
-                             'sock')
+            raise ValueError("asgi argument cannot be used with aiohttp or " "sock")
 
         # validate the origin
         if aiohttp:
             hdrs = {h.lower(): v for h, v in aiohttp.headers.items()}
         elif asgi:  # pragma: no cover
-            hdrs = {h.decode(): v.decode() for h, v in asgi[0]['headers']}
+            hdrs = {h.decode(): v.decode() for h, v in asgi[0]["headers"]}
         else:  # pragma: no cover
-            hdrs = {h.lower(): v for h, v in headers.items()}
-        origin = hdrs.get('origin')
-        host = hdrs.get('host')
-        forwarded_host = hdrs.get('x-forwarded-host') \
-            if cors_trust_forwarded_headers else None
-        forwarded_proto = hdrs.get('x-forwarded-proto') \
-            if cors_trust_forwarded_headers else None
-        if not validate_origin(origin, host, cors_allowed_origins,
-                               forwarded_host, forwarded_proto):
+            hdrs = {
+                h.lower(): v for h, v in headers.items()  # type: ignore[union-attr]
+            }
+        origin = hdrs.get("origin", "")
+        host = hdrs.get("host", "")
+        forwarded_host = (
+            hdrs.get("x-forwarded-host") if cors_trust_forwarded_headers else None
+        )
+        forwarded_proto = (
+            hdrs.get("x-forwarded-proto") if cors_trust_forwarded_headers else None
+        )
+        if not validate_origin(
+            origin, host, cors_allowed_origins, forwarded_host, forwarded_proto
+        ):
             # origin is not allowed
             raise OriginNotAllowed(origin)
 
         if asgi:  # pragma: no cover
             from .asgi import WebSocketASGI
-            return await WebSocketASGI.accept(asgi[0], asgi[1], asgi[2],
-                                              subprotocols=subprotocols)
 
-        ws = cls({'aiohttp': aiohttp, 'sock': sock, 'headers': headers},
-                 subprotocols=subprotocols, receive_bytes=receive_bytes,
-                 ping_interval=ping_interval,
-                 max_message_size=max_message_size)
+            return await WebSocketASGI.accept(
+                asgi[0], asgi[1], asgi[2], subprotocols=subprotocols
+            )
+
+        ws = cls(
+            {"aiohttp": aiohttp, "sock": sock, "headers": headers},
+            subprotocols=subprotocols,
+            receive_bytes=receive_bytes,
+            ping_interval=ping_interval,
+            max_message_size=max_message_size,
+        )
         await ws._accept()
         return ws
 
-    async def _accept(self):
-        if self.request['sock']:  # pragma: no cover
+    async def _accept(self) -> None:
+        if self.request["sock"]:  # pragma: no cover
             # custom integration, request is a tuple with (socket, headers)
-            sock = self.request['sock']
-            self.headers = self.request['headers']
-            self.mode = 'custom'
-        elif self.request['aiohttp']:
+            sock = self.request["sock"]
+            self.headers = self.request["headers"]
+            self.mode = "custom"
+        elif self.request["aiohttp"]:
             # default implementation, request is an aiohttp request object
-            sock = self.request['aiohttp'].transport.get_extra_info(
-                'socket').dup()
-            self.headers = self.request['aiohttp'].headers
-            self.mode = 'aiohttp'
+            sock = self.request["aiohttp"].transport.get_extra_info("socket").dup()
+            self.headers = self.request["aiohttp"].headers
+            self.mode = "aiohttp"
         else:  # pragma: no cover
-            raise ValueError('Invalid request')
+            raise ValueError("Invalid request")
         self.rsock, self.wsock = await asyncio.open_connection(sock=sock)
-        await super().connect()
+        await super()._connect()
 
-    async def handshake(self):
-        in_data = b'GET / HTTP/1.1\r\n'
+    async def handshake(self) -> None:
+        in_data = b"GET / HTTP/1.1\r\n"
         for header, value in self.headers.items():
-            in_data += f'{header}: {value}\r\n'.encode()
-        in_data += b'\r\n'
+            in_data += f"{header}: {value}\r\n".encode()
+        in_data += b"\r\n"
         self.ws.receive_data(in_data)
         self.connected = await self._handle_events()
 
-    def choose_subprotocol(self, request):
+    def choose_subprotocol(self, request: Any) -> str | None:
         """Choose a subprotocol to use for the WebSocket connection.
 
         The default implementation selects the first protocol requested by the
@@ -391,7 +458,7 @@ class AioServer(AioBase):
         """
         for subprotocol in request.subprotocols:
             if subprotocol in self.subprotocols:
-                return subprotocol
+                return subprotocol  # type: ignore[no-any-return]
         return None
 
 
@@ -402,38 +469,68 @@ class AioClient(AioBase):
     ``connect()`` class method to create an instance that is connected to a
     server.
     """
-    def __init__(self, url, subprotocols=None, headers=None,
-                 receive_bytes=4096, ping_interval=None, max_message_size=None,
-                 ssl_context=None):
-        super().__init__(connection_type=ConnectionType.CLIENT,
-                         receive_bytes=receive_bytes,
-                         ping_interval=ping_interval,
-                         max_message_size=max_message_size)
+
+    def __init__(
+        self,
+        url: str,
+        subprotocols: list[str] | None = None,
+        headers: (
+            dict[str, str] | list[tuple[str, str]] | list[tuple[bytes, bytes]] | None
+        ) = None,
+        receive_bytes: int = 4096,
+        ping_interval: float | int | None = None,
+        max_message_size: int | None = None,
+        ssl_context: "SSLContext | None" = None,
+        thread_class: type | None = None,
+        event_class: type | None = None,
+    ):
+        super().__init__(
+            connection_type=ConnectionType.CLIENT,
+            receive_bytes=receive_bytes,
+            ping_interval=ping_interval,
+            max_message_size=max_message_size,
+        )
         self.url = url
         self.ssl_context = ssl_context
         parsed_url = urlsplit(url)
-        self.is_secure = parsed_url.scheme in ['https', 'wss']
-        self.host = parsed_url.hostname
+        self.is_secure = parsed_url.scheme in ["https", "wss"]
+        self.host = parsed_url.hostname or ""
         self.port = parsed_url.port or (443 if self.is_secure else 80)
         self.path = parsed_url.path
         if parsed_url.query:
-            self.path += '?' + parsed_url.query
+            self.path += "?" + parsed_url.query
         self.subprotocols = subprotocols or []
         if isinstance(self.subprotocols, str):
             self.subprotocols = [self.subprotocols]
 
-        self.extra_headeers = []
+        self.extra_headers = []
         if isinstance(headers, dict):
             for key, value in headers.items():
-                self.extra_headeers.append((key, value))
+                self.extra_headers.append((key.encode(), value.encode()))
         elif isinstance(headers, list):
-            self.extra_headeers = headers
+            for h in headers:
+                self.extra_headers.append(
+                    (
+                        h[0] if isinstance(h[0], bytes) else h[0].encode(),
+                        h[1] if isinstance(h[1], bytes) else h[1].encode(),
+                    )
+                )
 
     @classmethod
-    async def connect(cls, url, subprotocols=None, headers=None,
-                      receive_bytes=4096, ping_interval=None,
-                      max_message_size=None, ssl_context=None,
-                      thread_class=None, event_class=None):
+    async def connect(
+        cls,
+        url: str,
+        subprotocols: list[str] | None = None,
+        headers: (
+            dict[str, str] | list[tuple[str, str]] | list[tuple[bytes, bytes]] | None
+        ) = None,
+        receive_bytes: int = 4096,
+        ping_interval: float | int | None = None,
+        max_message_size: int | None = None,
+        ssl_context: "SSLContext | None" = None,
+        thread_class: type | None = None,
+        event_class: type | None = None,
+    ) -> "AioClient":
         """Returns a WebSocket client connection.
 
         :param url: The connection URL. Both ``ws://`` and ``wss://`` URLs are
@@ -464,25 +561,38 @@ class AioClient(AioBase):
         :param ssl_context: An ``SSLContext`` instance, if a default SSL
                             context isn't sufficient.
         """
-        ws = cls(url, subprotocols=subprotocols, headers=headers,
-                 receive_bytes=receive_bytes, ping_interval=ping_interval,
-                 max_message_size=max_message_size, ssl_context=ssl_context)
+        ws = cls(
+            url,
+            subprotocols=subprotocols,
+            headers=headers,
+            receive_bytes=receive_bytes,
+            ping_interval=ping_interval,
+            max_message_size=max_message_size,
+            ssl_context=ssl_context,
+        )
         await ws._connect()
         return ws
 
-    async def _connect(self):
+    async def _connect(self) -> None:
         if self.is_secure:  # pragma: no cover
             if self.ssl_context is None:
                 self.ssl_context = ssl.create_default_context(
-                    purpose=ssl.Purpose.SERVER_AUTH)
+                    purpose=ssl.Purpose.SERVER_AUTH
+                )
         self.rsock, self.wsock = await asyncio.open_connection(
-            self.host, self.port, ssl=self.ssl_context)
-        await super().connect()
+            self.host, self.port, ssl=self.ssl_context
+        )
+        await super()._connect()
 
-    async def handshake(self):
-        out_data = self.ws.send(Request(host=self.host, target=self.path,
-                                        subprotocols=self.subprotocols,
-                                        extra_headers=self.extra_headeers))
+    async def handshake(self) -> None:
+        out_data = self.ws.send(
+            Request(
+                host=self.host,
+                target=self.path,
+                subprotocols=self.subprotocols,
+                extra_headers=self.extra_headers,
+            )
+        )
         self.wsock.write(out_data)
 
         while True:
@@ -501,6 +611,8 @@ class AioClient(AioBase):
         self.subprotocol = event.subprotocol
         self.connected = True
 
-    async def close(self, reason=None, message=None):
+    async def close(
+        self, reason: int | None = None, message: str | None = None
+    ) -> None:
         await super().close(reason=reason, message=message)
         self.wsock.close()

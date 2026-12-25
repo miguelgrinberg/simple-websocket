@@ -1,5 +1,9 @@
 # simple-websocket change log
 
+**Release 1.3.0** - 2026-12-25
+
+- Add type hints, and format code with `black` [#10004](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10004) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/9b0256585434a4e3ebf5fd1e2f5404ab439b3424))
+
 **Release 1.2.2** - 2026-12-22
 
 - Prevent partial matches in the CORS same-origin check [#10003](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/issues/10003) ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/fbeeefaf9266d6891573ca2e06627508c8f98720))

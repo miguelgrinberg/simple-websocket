@@ -1,5 +1,9 @@
 # simple-websocket change log
 
+**Release 1.3.2** - 2026-12-29
+
+- Update oldest supported Python version in metadata to 3.10 ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/91505c6d452489f20cb00d0846255a08fb0ba13e))
+
 **Release 1.3.1** - 2026-12-25
 
 - Add missing `py.typed` file to PyPI package ([commit](https://code.miguelgrinberg.com/miguelgrinberg/simple-websocket.git/commit/e1741cfd948644d5a55bc9aad90d780a11061bbe))
